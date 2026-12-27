@@ -137,6 +137,7 @@
       width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border);
       background: var(--surface-2); color: var(--text); font-size: 16px;
     }
+    .field .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
     .btn-primary {
       width: 100%; padding: 14px; border-radius: 14px; border: none;
       background: var(--emerald); color: #052e16; font-weight: 800; font-size: 16px; cursor: pointer;
@@ -176,8 +177,8 @@
       <div class="hero-label">Total Cash in Safe</div>
       <div class="hero-total" id="heroTotal">$0.00</div>
       <div class="hero-stats">
-        <div class="stat in"><small>Total Deposits</small><span id="heroDeposits">$0.00</span></div>
-        <div class="stat out"><small>Total Withdrawals</small><span id="heroWithdrawals">$0.00</span></div>
+        <div class="stat in"><small>Logged Deposits</small><span id="heroDeposits">$0.00</span></div>
+        <div class="stat out"><small>Logged Withdrawals</small><span id="heroWithdrawals">$0.00</span></div>
       </div>
     </section>
 
@@ -235,7 +236,7 @@
     </div>
   </div>
 
-  <!-- Bucket Modal (Add / Edit / Delete) -->
+  <!-- Bucket Modal (Add / Edit / Set Balance / Delete) -->
   <div class="modal-backdrop" id="bucketModal" onclick="if(event.target===this) closeModal('bucketModal')">
     <div class="modal">
       <div class="modal-head">
@@ -246,6 +247,11 @@
       <div class="field">
         <label>Bucket Name</label>
         <input type="text" id="bName" placeholder="e.g., Emergency Reserves" />
+      </div>
+      <div class="field">
+        <label>Current Amount / Starting Balance ($)</label>
+        <input type="number" id="bBalance" inputmode="decimal" step="0.01" placeholder="0.00" />
+        <div class="hint" id="bBalanceHint">Set the exact cash currently in this bucket without creating a deposit entry.</div>
       </div>
       <div class="field">
         <label>Target Goal ($) — Optional</label>
@@ -291,16 +297,13 @@
     const KEY = 'safevault_v1';
     const defaultData = () => ({
       buckets: [
-        { id: 'b1', name: 'Reserves', icon: '🛡️', color: '#10b981', goal: 10000 },
-        { id: 'b2', name: 'Contractor Costs', icon: '🔨', color: '#f59e0b', goal: 15000 },
-        { id: 'b3', name: 'Trade Show Funds', icon: '🎪', color: '#3b82f6', goal: 5000 },
-        { id: 'b4', name: 'Misc / Other', icon: '📦', color: '#8b5cf6', goal: 2000 }
+        { id: 'b1', name: 'Reserves', icon: '🛡️', color: '#10b981', goal: 10000, startingBalance: 4500 },
+        { id: 'b2', name: 'Contractor Costs', icon: '🔨', color: '#f59e0b', goal: 15000, startingBalance: 8000 },
+        { id: 'b3', name: 'Trade Show Funds', icon: '🎪', color: '#3b82f6', goal: 5000, startingBalance: 2500 },
+        { id: 'b4', name: 'Misc / Other', icon: '📦', color: '#8b5cf6', goal: 2000, startingBalance: 0 }
       ],
       transactions: [
-        { id: 't1', bucketId: 'b1', type: 'deposit', amount: 4500, note: 'Initial safe count', date: todayStr() },
-        { id: 't2', bucketId: 'b2', type: 'deposit', amount: 8000, note: 'Renovation cash set aside', date: todayStr() },
-        { id: 't3', bucketId: 'b2', type: 'withdrawal', amount: 1200, note: 'Electrician deposit', date: todayStr() },
-        { id: 't4', bucketId: 'b3', type: 'deposit', amount: 2500, note: 'Upcoming expo float', date: todayStr() }
+        { id: 't1', bucketId: 'b2', type: 'withdrawal', amount: 1200, note: 'Electrician deposit', date: todayStr() }
       ]
     });
 
@@ -313,11 +316,30 @@
     function loadData() {
       try {
         const raw = localStorage.getItem(KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Ensure backwards compatibility if older data lacks startingBalance
+          if (Array.isArray(parsed.buckets)) {
+            parsed.buckets.forEach(b => {
+              if (typeof b.startingBalance !== 'number') b.startingBalance = 0;
+            });
+          }
+          return parsed;
+        }
       } catch (e) {}
       return defaultData();
     }
     function saveData() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+    function getTxNetMap() {
+      const net = {};
+      state.buckets.forEach(b => net[b.id] = 0);
+      state.transactions.forEach(t => {
+        if (t.type === 'deposit') net[t.bucketId] = (net[t.bucketId] || 0) + t.amount;
+        else net[t.bucketId] = (net[t.bucketId] || 0) - t.amount;
+      });
+      return net;
+    }
 
     function switchTab(tab) {
       document.getElementById('tabBuckets').classList.toggle('active', tab === 'buckets');
@@ -335,12 +357,18 @@
         document.getElementById('editBucketId').value = bucketId || '';
         if (isEdit) {
           const b = state.buckets.find(x => x.id === bucketId);
+          const netMap = getTxNetMap();
+          const currentTotal = (b.startingBalance || 0) + (netMap[b.id] || 0);
           document.getElementById('bName').value = b.name;
+          document.getElementById('bBalance').value = currentTotal.toFixed(2);
+          document.getElementById('bBalanceHint').textContent = 'Updating this sets the bucket total directly without logging a deposit or withdrawal.';
           document.getElementById('bGoal').value = b.goal || '';
           document.getElementById('bIcon').value = b.icon || '💰';
           document.getElementById('bColor').value = b.color || '#10b981';
         } else {
           document.getElementById('bName').value = '';
+          document.getElementById('bBalance').value = '';
+          document.getElementById('bBalanceHint').textContent = 'Set the starting cash in this bucket without creating a deposit entry.';
           document.getElementById('bGoal').value = '';
           document.getElementById('bIcon').value = '💰';
           document.getElementById('bColor').value = '#10b981';
@@ -390,15 +418,20 @@
     function saveBucket() {
       const id = document.getElementById('editBucketId').value;
       const name = document.getElementById('bName').value.trim();
+      const desiredBalance = parseFloat(document.getElementById('bBalance').value) || 0;
       const goal = parseFloat(document.getElementById('bGoal').value) || 0;
       const icon = document.getElementById('bIcon').value.trim() || '💰';
       const color = document.getElementById('bColor').value || '#10b981';
       if (!name) return alert('Please enter a bucket name.');
       if (id) {
         const b = state.buckets.find(x => x.id === id);
-        Object.assign(b, { name, goal, icon, color });
+        const netMap = getTxNetMap();
+        const txNet = netMap[id] || 0;
+        // Adjust base startingBalance so (startingBalance + txNet) equals desiredBalance
+        const newStartingBalance = desiredBalance - txNet;
+        Object.assign(b, { name, goal, icon, color, startingBalance: newStartingBalance });
       } else {
-        state.buckets.push({ id: 'b' + Date.now(), name, goal, icon, color });
+        state.buckets.push({ id: 'b' + Date.now(), name, goal, icon, color, startingBalance: desiredBalance });
       }
       saveData();
       closeModal('bucketModal');
@@ -431,6 +464,9 @@
         try {
           const parsed = JSON.parse(reader.result);
           if (Array.isArray(parsed.buckets) && Array.isArray(parsed.transactions)) {
+            parsed.buckets.forEach(b => {
+              if (typeof b.startingBalance !== 'number') b.startingBalance = 0;
+            });
             state = parsed; saveData(); render(); closeModal('settingsModal');
           } else alert('Invalid backup file.');
         } catch { alert('Could not read file.'); }
@@ -446,13 +482,25 @@
     function render() {
       let totalDep = 0, totalWit = 0;
       const balMap = {};
-      state.buckets.forEach(b => balMap[b.id] = 0);
+      let safeTotal = 0;
+      state.buckets.forEach(b => {
+        const base = typeof b.startingBalance === 'number' ? b.startingBalance : 0;
+        balMap[b.id] = base;
+        safeTotal += base;
+      });
       state.transactions.forEach(t => {
-        if (t.type === 'deposit') { totalDep += t.amount; balMap[t.bucketId] = (balMap[t.bucketId] || 0) + t.amount; }
-        else { totalWit += t.amount; balMap[t.bucketId] = (balMap[t.bucketId] || 0) - t.amount; }
+        if (t.type === 'deposit') {
+          totalDep += t.amount;
+          balMap[t.bucketId] = (balMap[t.bucketId] || 0) + t.amount;
+          safeTotal += t.amount;
+        } else {
+          totalWit += t.amount;
+          balMap[t.bucketId] = (balMap[t.bucketId] || 0) - t.amount;
+          safeTotal -= t.amount;
+        }
       });
 
-      document.getElementById('heroTotal').textContent = fmt(totalDep - totalWit);
+      document.getElementById('heroTotal').textContent = fmt(safeTotal);
       document.getElementById('heroDeposits').textContent = fmt(totalDep);
       document.getElementById('heroWithdrawals').textContent = fmt(totalWit);
 
@@ -470,7 +518,7 @@
                   <div class="bucket-icon" style="border:1px solid ${b.color}55">${b.icon}</div>
                   <div>
                     <div class="bucket-name">${b.name}</div>
-                    <div class="bucket-sub">${b.goal > 0 ? 'Goal: ' + fmt(b.goal) : 'Tap to edit'}</div>
+                    <div class="bucket-sub">${b.goal > 0 ? 'Goal: ' + fmt(b.goal) : 'Tap to set amount / edit'}</div>
                   </div>
                 </div>
                 <div class="bucket-amount">${fmt(bal)}</div>
