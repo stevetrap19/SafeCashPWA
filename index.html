@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SafeVault" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>SafeVault — Cash Management</title>
+  <link rel="apple-touch-icon" href="logo.png" />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --red: #f43f5e;
+      --red-dim: rgba(244, 63, 94, 0.14);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      padding-top: calc(var(--safe-top) + 12px);
+      padding-bottom: calc(var(--safe-bottom) + 90px);
+      min-height: 100vh;
+    }
+    .container { max-width: 520px; margin: 0 auto; padding: 0 16px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; object-fit: contain; background: #1e293b; padding: 2px; }
+    .brand h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+    .icon-btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      width: 38px; height: 38px; border-radius: 12px; font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .hero {
+      background: linear-gradient(145deg, #132a27, #0f172a 65%);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 22px; padding: 22px; margin-bottom: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .hero-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--emerald); font-weight: 600; }
+    .hero-total { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; margin: 6px 0 14px; }
+    .hero-stats { display: flex; gap: 12px; }
+    .stat { flex: 1; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; }
+    .stat small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+    .stat span { font-size: 15px; font-weight: 700; }
+    .stat.in span { color: var(--emerald); }
+    .stat.out span { color: var(--red); }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; background: var(--surface); padding: 5px; border-radius: 14px; border: 1px solid var(--border); }
+    .tab {
+      flex: 1; padding: 9px; border: none; background: transparent; color: var(--muted);
+      font-weight: 600; font-size: 14px; border-radius: 10px; cursor: pointer;
+    }
+    .tab.active { background: var(--surface-2); color: var(--text); }
+
+    .bucket-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; margin-bottom: 12px; cursor: pointer; transition: transform 0.12s ease;
+    }
+    .bucket-card:active { transform: scale(0.985); }
+    .bucket-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .bucket-left { display: flex; align-items: center; gap: 12px; }
+    .bucket-icon {
+      width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; background: var(--surface-2);
+    }
+    .bucket-name { font-weight: 700; font-size: 16px; }
+    .bucket-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .bucket-amount { font-size: 20px; font-weight: 800; text-align: right; }
+    .progress-wrap { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-bottom: 10px; }
+    .progress-bar { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
+    .bucket-actions { display: flex; gap: 8px; }
+    .btn-sm {
+      flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 13px; font-weight: 600; cursor: pointer; background: var(--surface-2); color: var(--text);
+    }
+    .btn-sm.add { background: var(--emerald-dim); color: var(--emerald); border-color: rgba(16,185,129,0.25); }
+    .btn-sm.sub { background: var(--red-dim); color: var(--red); border-color: rgba(244,63,94,0.25); }
+
+    .tx-filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tx-filters input, .tx-filters select {
+      flex: 1; min-width: 120px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 12px; border-radius: 12px; font-size: 14px;
+    }
+    .tx-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 14px; margin-bottom: 8px;
+    }
+    .tx-meta strong { display: block; font-size: 14px; }
+    .tx-meta small { color: var(--muted); font-size: 12px; }
+    .tx-amt { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .tx-amt.deposit { color: var(--emerald); }
+    .tx-amt.withdrawal { color: var(--red); }
+
+    .fab {
+      position: fixed; right: 20px; bottom: calc(var(--safe-bottom) + 20px);
+      width: 58px; height: 58px; border-radius: 50%; border: none;
+      background: var(--emerald); color: #052e16; font-size: 28px; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45); cursor: pointer; z-index: 20;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+      backdrop-filter: blur(4px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 520px; background: var(--surface);
+      border-top-left-radius: 24px; border-top-right-radius: 24px;
+      border-top: 1px solid var(--border); padding: 20px 18px calc(var(--safe-bottom) + 20px);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-head h2 { margin: 0; font-size: 18px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .field input, .field select {
+      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 16px;
+    }
+    .btn-primary {
+      width: 100%; padding: 14px; border-radius: 14px; border: none;
+      background: var(--emerald); color: #052e16; font-weight: 800; font-size: 16px; cursor: pointer;
+    }
+    .btn-danger {
+      width: 100%; padding: 12px; border-radius: 14px; border: 1px solid rgba(244,63,94,0.35);
+      background: var(--red-dim); color: var(--red); font-weight: 700; font-size: 14px; cursor: pointer; margin-top: 10px;
+    }
+    .btn-ghost {
+      width: 100%; padding: 12px; border-radius: 14px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer; margin-top: 8px;
+    }
+    .seg { display: flex; gap: 8px; margin-bottom: 14px; }
+    .seg button {
+      flex: 1; padding: 10px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); font-weight: 700; cursor: pointer;
+    }
+    .seg button.active.dep { background: var(--emerald-dim); color: var(--emerald); border-color: var(--emerald); }
+    .seg button.active.wit { background: var(--red-dim); color: var(--red); border-color: var(--red); }
+    .empty { text-align: center; color: var(--muted); padding: 32px 16px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="logo.png" alt="SafeVault Logo" onerror="this.style.display='none'" />
+        <h1>SafeVault</h1>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="icon-btn" onclick="openModal('bucketModal', null)" title="New Bucket">＋</button>
+        <button class="icon-btn" onclick="openModal('settingsModal')" title="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-label">Total Cash in Safe</div>
+      <div class="hero-total" id="heroTotal">$0.00</div>
+      <div class="hero-stats">
+        <div class="stat in"><small>Total Deposits</small><span id="heroDeposits">$0.00</span></div>
+        <div class="stat out"><small>Total Withdrawals</small><span id="heroWithdrawals">$0.00</span></div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab active" id="tabBuckets" onclick="switchTab('buckets')">Buckets</button>
+      <button class="tab" id="tabLedger" onclick="switchTab('ledger')">Ledger</button>
+    </div>
+
+    <div id="viewBuckets"></div>
+
+    <div id="viewLedger" style="display:none;">
+      <div class="tx-filters">
+        <input type="text" id="filterSearch" placeholder="Search notes..." oninput="render()" />
+        <select id="filterBucket" onchange="render()"><option value="">All Buckets</option></select>
+        <select id="filterType" onchange="render()">
+          <option value="">All Types</option>
+          <option value="deposit">Deposits</option>
+          <option value="withdrawal">Withdrawals</option>
+        </select>
+      </div>
+      <div id="ledgerList"></div>
+    </div>
+  </div>
+
+  <button class="fab" onclick="openTxModal()">+</button>
+
+  <!-- Transaction Modal -->
+  <div class="modal-backdrop" id="txModal" onclick="if(event.target===this) closeModal('txModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Log Cash Entry</h2>
+        <button class="icon-btn" onclick="closeModal('txModal')">✕</button>
+      </div>
+      <div class="seg">
+        <button id="typeDep" class="active dep" onclick="setTxType('deposit')">+ Deposit</button>
+        <button id="typeWit" onclick="setTxType('withdrawal')">− Withdrawal</button>
+      </div>
+      <div class="field">
+        <label>Bucket</label>
+        <select id="txBucket"></select>
+      </div>
+      <div class="field">
+        <label>Amount ($)</label>
+        <input type="number" id="txAmount" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" />
+      </div>
+      <div class="field">
+        <label>Note (optional)</label>
+        <input type="text" id="txNote" placeholder="e.g., Framing deposit, Booth cash..." />
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="txDate" />
+      </div>
+      <button class="btn-primary" onclick="saveTx()">Save Entry</button>
+    </div>
+  </div>
+
+  <!-- Bucket Modal (Add / Edit / Delete) -->
+  <div class="modal-backdrop" id="bucketModal" onclick="if(event.target===this) closeModal('bucketModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="bucketModalTitle">New Bucket</h2>
+        <button class="icon-btn" onclick="closeModal('bucketModal')">✕</button>
+      </div>
+      <input type="hidden" id="editBucketId" />
+      <div class="field">
+        <label>Bucket Name</label>
+        <input type="text" id="bName" placeholder="e.g., Emergency Reserves" />
+      </div>
+      <div class="field">
+        <label>Target Goal ($) — Optional</label>
+        <input type="number" id="bGoal" inputmode="decimal" step="1" min="0" placeholder="5000" />
+      </div>
+      <div class="field">
+        <label>Emoji Icon</label>
+        <input type="text" id="bIcon" placeholder="💰" maxlength="4" />
+      </div>
+      <div class="field">
+        <label>Accent Color</label>
+        <input type="color" id="bColor" value="#10b981" style="height:46px; padding:4px;" />
+      </div>
+      <button class="btn-primary" onclick="saveBucket()">Save Bucket</button>
+      <button class="btn-danger" id="deleteBucketBtn" style="display:none;" onclick="deleteBucket()">Delete Bucket & Its Entries</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeModal('settingsModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Settings & Backup</h2>
+        <button class="icon-btn" onclick="closeModal('settingsModal')">✕</button>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">
+        All data is stored privately on this iPhone using localStorage. Export a JSON backup anytime.
+      </p>
+      <button class="btn-ghost" onclick="exportData()">Export JSON Backup</button>
+      <button class="btn-ghost" onclick="document.getElementById('importFile').click()">Import JSON Backup</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)" />
+      <button class="btn-danger" onclick="resetDemo()">Reset Demo Data</button>
+      <div style="margin-top:18px; padding:12px; background:var(--surface-2); border-radius:12px; font-size:12px; color:var(--muted); line-height:1.5;">
+        <strong style="color:var(--text);">iPhone Home Screen Setup:</strong><br/>
+        1. Open this GitHub Pages URL in Safari.<br/>
+        2. Tap the Share button (square with arrow).<br/>
+        3. Tap <strong>Add to Home Screen</strong>.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'safevault_v1';
+    const defaultData = () => ({
+      buckets: [
+        { id: 'b1', name: 'Reserves', icon: '🛡️', color: '#10b981', goal: 10000 },
+        { id: 'b2', name: 'Contractor Costs', icon: '🔨', color: '#f59e0b', goal: 15000 },
+        { id: 'b3', name: 'Trade Show Funds', icon: '🎪', color: '#3b82f6', goal: 5000 },
+        { id: 'b4', name: 'Misc / Other', icon: '📦', color: '#8b5cf6', goal: 2000 }
+      ],
+      transactions: [
+        { id: 't1', bucketId: 'b1', type: 'deposit', amount: 4500, note: 'Initial safe count', date: todayStr() },
+        { id: 't2', bucketId: 'b2', type: 'deposit', amount: 8000, note: 'Renovation cash set aside', date: todayStr() },
+        { id: 't3', bucketId: 'b2', type: 'withdrawal', amount: 1200, note: 'Electrician deposit', date: todayStr() },
+        { id: 't4', bucketId: 'b3', type: 'deposit', amount: 2500, note: 'Upcoming expo float', date: todayStr() }
+      ]
+    });
+
+    function todayStr() { return new Date().toISOString().split('T')[0]; }
+    function fmt(n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    let state = loadData();
+    let currentTxType = 'deposit';
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return defaultData();
+    }
+    function saveData() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+    function switchTab(tab) {
+      document.getElementById('tabBuckets').classList.toggle('active', tab === 'buckets');
+      document.getElementById('tabLedger').classList.toggle('active', tab === 'ledger');
+      document.getElementById('viewBuckets').style.display = tab === 'buckets' ? 'block' : 'none';
+      document.getElementById('viewLedger').style.display = tab === 'ledger' ? 'block' : 'none';
+      render();
+    }
+
+    function openModal(id, bucketId) {
+      if (id === 'bucketModal') {
+        const isEdit = Boolean(bucketId);
+        document.getElementById('bucketModalTitle').textContent = isEdit ? 'Edit Bucket' : 'New Bucket';
+        document.getElementById('deleteBucketBtn').style.display = isEdit ? 'block' : 'none';
+        document.getElementById('editBucketId').value = bucketId || '';
+        if (isEdit) {
+          const b = state.buckets.find(x => x.id === bucketId);
+          document.getElementById('bName').value = b.name;
+          document.getElementById('bGoal').value = b.goal || '';
+          document.getElementById('bIcon').value = b.icon || '💰';
+          document.getElementById('bColor').value = b.color || '#10b981';
+        } else {
+          document.getElementById('bName').value = '';
+          document.getElementById('bGoal').value = '';
+          document.getElementById('bIcon').value = '💰';
+          document.getElementById('bColor').value = '#10b981';
+        }
+      }
+      document.getElementById(id).classList.add('open');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function openTxModal(bucketId, type = 'deposit') {
+      if (state.buckets.length === 0) return openModal('bucketModal', null);
+      const sel = document.getElementById('txBucket');
+      sel.innerHTML = state.buckets.map(b => `<option value="${b.id}">${b.icon} ${b.name}</option>`).join('');
+      if (bucketId) sel.value = bucketId;
+      setTxType(type);
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txNote').value = '';
+      document.getElementById('txDate').value = todayStr();
+      openModal('txModal');
+    }
+
+    function setTxType(t) {
+      currentTxType = t;
+      document.getElementById('typeDep').className = t === 'deposit' ? 'active dep' : '';
+      document.getElementById('typeWit').className = t === 'withdrawal' ? 'active wit' : '';
+    }
+
+    function saveTx() {
+      const bucketId = document.getElementById('txBucket').value;
+      const amount = parseFloat(document.getElementById('txAmount').value);
+      const note = document.getElementById('txNote').value.trim();
+      const date = document.getElementById('txDate').value || todayStr();
+      if (!bucketId || isNaN(amount) || amount <= 0) return alert('Enter a valid amount.');
+      state.transactions.unshift({ id: 't' + Date.now(), bucketId, type: currentTxType, amount, note, date });
+      saveData();
+      closeModal('txModal');
+      render();
+    }
+
+    function deleteTx(id) {
+      if (!confirm('Delete this entry?')) return;
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveData();
+      render();
+    }
+
+    function saveBucket() {
+      const id = document.getElementById('editBucketId').value;
+      const name = document.getElementById('bName').value.trim();
+      const goal = parseFloat(document.getElementById('bGoal').value) || 0;
+      const icon = document.getElementById('bIcon').value.trim() || '💰';
+      const color = document.getElementById('bColor').value || '#10b981';
+      if (!name) return alert('Please enter a bucket name.');
+      if (id) {
+        const b = state.buckets.find(x => x.id === id);
+        Object.assign(b, { name, goal, icon, color });
+      } else {
+        state.buckets.push({ id: 'b' + Date.now(), name, goal, icon, color });
+      }
+      saveData();
+      closeModal('bucketModal');
+      render();
+    }
+
+    function deleteBucket() {
+      const id = document.getElementById('editBucketId').value;
+      if (!confirm('Delete this bucket and all of its transaction history?')) return;
+      state.buckets = state.buckets.filter(b => b.id !== id);
+      state.transactions = state.transactions.filter(t => t.bucketId !== id);
+      saveData();
+      closeModal('bucketModal');
+      render();
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `safevault-backup-${todayStr()}.json`;
+      a.click();
+    }
+
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed.buckets) && Array.isArray(parsed.transactions)) {
+            state = parsed; saveData(); render(); closeModal('settingsModal');
+          } else alert('Invalid backup file.');
+        } catch { alert('Could not read file.'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetDemo() {
+      if (!confirm('Reset all data back to demo defaults?')) return;
+      state = defaultData(); saveData(); render(); closeModal('settingsModal');
+    }
+
+    function render() {
+      let totalDep = 0, totalWit = 0;
+      const balMap = {};
+      state.buckets.forEach(b => balMap[b.id] = 0);
+      state.transactions.forEach(t => {
+        if (t.type === 'deposit') { totalDep += t.amount; balMap[t.bucketId] = (balMap[t.bucketId] || 0) + t.amount; }
+        else { totalWit += t.amount; balMap[t.bucketId] = (balMap[t.bucketId] || 0) - t.amount; }
+      });
+
+      document.getElementById('heroTotal').textContent = fmt(totalDep - totalWit);
+      document.getElementById('heroDeposits').textContent = fmt(totalDep);
+      document.getElementById('heroWithdrawals').textContent = fmt(totalWit);
+
+      const bv = document.getElementById('viewBuckets');
+      if (state.buckets.length === 0) {
+        bv.innerHTML = '<div class="empty">No buckets yet. Tap + at the top right to create one.</div>';
+      } else {
+        bv.innerHTML = state.buckets.map(b => {
+          const bal = balMap[b.id] || 0;
+          const pct = b.goal > 0 ? Math.min(100, Math.max(0, (bal / b.goal) * 100)) : 0;
+          return `
+            <div class="bucket-card" onclick="openModal('bucketModal', '${b.id}')">
+              <div class="bucket-top">
+                <div class="bucket-left">
+                  <div class="bucket-icon" style="border:1px solid ${b.color}55">${b.icon}</div>
+                  <div>
+                    <div class="bucket-name">${b.name}</div>
+                    <div class="bucket-sub">${b.goal > 0 ? 'Goal: ' + fmt(b.goal) : 'Tap to edit'}</div>
+                  </div>
+                </div>
+                <div class="bucket-amount">${fmt(bal)}</div>
+              </div>
+              ${b.goal > 0 ? `<div class="progress-wrap"><div class="progress-bar" style="width:${pct}%; background:${b.color};"></div></div>` : ''}
+              <div class="bucket-actions" onclick="event.stopPropagation()">
+                <button class="btn-sm add" onclick="openTxModal('${b.id}','deposit')">+ Deposit</button>
+                <button class="btn-sm sub" onclick="openTxModal('${b.id}','withdrawal')">− Withdraw</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Filter dropdown
+      const fb = document.getElementById('filterBucket');
+      const curB = fb.value;
+      fb.innerHTML = '<option value="">All Buckets</option>' + state.buckets.map(b => `<option value="${b.id}">${b.icon} ${b.name}</option>`).join('');
+      fb.value = curB;
+
+      const q = document.getElementById('filterSearch').value.toLowerCase();
+      const ft = document.getElementById('filterType').value;
+      const filtered = state.transactions.filter(t => {
+        if (curB && t.bucketId !== curB) return false;
+        if (ft && t.type !== ft) return false;
+        if (q && !(t.note || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const lv = document.getElementById('ledgerList');
+      if (filtered.length === 0) {
+        lv.innerHTML = '<div class="empty">No matching transactions.</div>';
+      } else {
+        lv.innerHTML = filtered.map(t => {
+          const b = state.buckets.find(x => x.id === t.bucketId);
+          return `
+            <div class="tx-item">
+              <div class="tx-meta">
+                <strong>${b ? b.icon + ' ' + b.name : 'Unknown'}${t.note ? ' — ' + t.note : ''}</strong>
+                <small>${t.date} · ${t.type === 'deposit' ? 'Deposit' : 'Withdrawal'}</small>
+              </div>
+              <div class="tx-amt ${t.type}">
+                <span>${t.type === 'deposit' ? '+' : '−'}${fmt(t.amount)}</span>
+                <button onclick="deleteTx('${t.id}')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+    render();
+  </script>
+</body>
+</html>
